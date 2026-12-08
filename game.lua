@@ -5,7 +5,7 @@ local level = {
     "#@..*.....#...E#",
     "#..###.........#",
     "#......*...##..#",
-    "#..##..........#",
+    "#..##...B   ...#",
     "#.......#..*...#",
     "################",
 }
@@ -23,13 +23,17 @@ function Game.new(rows)
         g.cells[y] = {}
         for x = 1, #row do
             local tile = row:sub(x, x)
-            assert(tile:match("^[#%. *@E]$"), "unknown map tile")
+            assert(tile:match("^[#%. *@EB]$"), "unknown map tile")
             if y == 1 or y == g.height or x == 1 or x == g.width then
                 assert(tile == "#", "map must have a stone border")
             end
             if tile == "@" then
                 players = players + 1
                 g.x, g.y = x, y
+                tile = " "
+            elseif tile == "B" then
+                assert(not g.beetle, "map supports at most one beetle")
+                g.beetle = { x = x, y = y, direction = 1 }
                 tile = " "
             elseif tile == "*" then
                 g.total = g.total + 1
@@ -43,6 +47,20 @@ function Game.new(rows)
     return g
 end
 
+local function patrol(g)
+    local beetle = g.beetle
+    if not beetle then return end
+    local row = g.cells[beetle.y]
+    local next_x = beetle.x + beetle.direction
+    if row[next_x] ~= " " then
+        beetle.direction = -beetle.direction
+        next_x = beetle.x + beetle.direction
+    end
+    if row[next_x] == " " and (next_x ~= g.x or beetle.y ~= g.y) then
+        beetle.x = next_x
+    end
+end
+
 function Game.move(g, key)
     if g.won then return false end
     local delta = directions[key]
@@ -51,10 +69,12 @@ function Game.move(g, key)
     if x < 1 or x > g.width or y < 1 or y > g.height then return false end
     local tile = g.cells[y][x]
     if tile == "#" or (tile == "E" and g.collected < g.total) then return false end
+    if g.beetle and x == g.beetle.x and y == g.beetle.y then return false end
     g.x, g.y, g.moves = x, y, g.moves + 1
     if tile == "*" then g.collected = g.collected + 1 end
     if tile == "." or tile == "*" then g.cells[y][x] = " " end
     if tile == "E" then g.won = true end
+    if not g.won then patrol(g) end
     return true
 end
 
@@ -63,11 +83,13 @@ function Game.frame(g)
     for y = 1, g.height do
         local row = {}
         for x = 1, g.width do
-            row[x] = x == g.x and y == g.y and "@" or g.cells[y][x]
+            row[x] = g.cells[y][x]
         end
+        if g.beetle and y == g.beetle.y then row[g.beetle.x] = "B" end
+        if y == g.y then row[g.x] = "@" end
         lines[#lines + 1] = table.concat(row)
     end
-    lines[#lines + 1] = g.won and "YOU WIN! R + Enter to restart." or "@ miner  . soil  # stone  * crystal  E exit (collect all first)"
+    lines[#lines + 1] = g.won and "YOU WIN! R + Enter to restart." or "@ miner  . soil  # stone  * crystal  B beetle  E exit (collect all first)"
     return table.concat(lines, "\n")
 end
 

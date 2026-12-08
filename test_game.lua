@@ -26,6 +26,22 @@ assert(not pcall(Game.new, {"###", "#@#", "###"}))
 assert(not pcall(Game.new, {"#####", "#@E#", "#####"}))
 assert(not pcall(Game.new, {"#####", "#@?E#", "#####"}))
 
+g = Game.new({"#######", "#@...E#", "#.B  .#", "#######"})
+assert(Game.frame(g):find("#.B  .#", 1, true))
+equal(Game.move(g, "w"), false)
+equal(g.beetle.x, 3)
+assert(Game.move(g, "d"))
+assert(Game.move(g, "d"))
+equal(g.beetle.x, 5)
+assert(Game.move(g, "d"))
+equal(g.beetle.x, 4)
+assert(Game.move(g, "a"))
+equal(g.beetle.x, 3)
+assert(Game.move(g, "s"))
+equal(g.beetle.x, 3) -- the beetle doesn't enter the miner's cell
+equal(Game.move(g, "a"), false)
+equal(g.beetle.x, 3)
+
 -- Reproducible property testing: no dependence on platform random generators.
 local seed = 42
 local function random(n)
@@ -40,6 +56,9 @@ for run = 1, 100 do
         Game.move(g, keys[random(#keys)])
         assert(g.x >= 1 and g.x <= g.width and g.y >= 1 and g.y <= g.height)
         assert(g.cells[g.y][g.x] ~= "#")
+        local beetle = g.beetle
+        equal(g.cells[beetle.y][beetle.x], " ")
+        assert(beetle.x ~= g.x or beetle.y ~= g.y)
         local remaining = 0
         for y = 1, g.height do
             for x = 1, g.width do
