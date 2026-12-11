@@ -4,7 +4,6 @@
 #include <lauxlib.h>
 #include <lualib.h>
 
-/* The host owns only I/O and Lua lifecycle. All game rules live in Lua. */
 static int report_error(lua_State *lua)
 {
     const char *message = lua_tostring(lua, -1);
@@ -61,11 +60,10 @@ int main(int argc, char **argv)
         return 0;
     }
     for (;;) {
-        fputs("Move (W/A/S/D + Enter, R restart, Q quit): ", stdout);
+        fputs("W/A/S/D move, E stun, R restart, Q quit (then Enter): ", stdout);
         fflush(stdout);
         if (!fgets(input, sizeof(input), stdin))
             break;
-        /* Discard the remainder of an overlong line, preserving one action per line. */
         if (!strchr(input, '\n')) {
             int ch;
             while ((ch = getchar()) != '\n' && ch != EOF) { }
