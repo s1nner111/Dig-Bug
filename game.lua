@@ -1,17 +1,28 @@
 local Game = {}
-local level = {
-    "################",
-    "#@..*.....#...E#",
-    "#..###.........#",
-    "#......*...##..#",
-    "#..##...B   ...#",
-    "#.......#..*...#",
-    "################",
+local levels = {
+    {
+        "################",
+        "#@..*.....#...E#",
+        "#..###.........#",
+        "#......*...##..#",
+        "#..##...B   ...#",
+        "#.......#..*...#",
+        "################",
+    },
+    {
+        "#############",
+        "#@....#...*E#",
+        "###.#.#.##.##",
+        "#*..#.B  ...#",
+        "#.#.###.##..#",
+        "#...*....*..#",
+        "#############",
+    },
 }
 local directions = { w = {0, -1}, a = {-1, 0}, s = {0, 1}, d = {1, 0} }
 
 function Game.new(rows)
-    rows = rows or level
+    rows = rows or levels[1]
     assert(type(rows) == "table" and #rows >= 3, "map must have at least three rows")
     assert(type(rows[1]) == "string" and #rows[1] >= 3, "map is too narrow")
     local g = { cells = {}, width = #rows[1], height = #rows,
@@ -98,7 +109,9 @@ function Game.move(g, key)
 end
 
 function Game.frame(g)
-    local lines = {"DIG-BUG / PODZEMKA", string.format("Crystals: %d/%d   Moves: %d", g.collected, g.total, g.moves)}
+    local title = "DIG-BUG / PODZEMKA"
+    if g.level then title = string.format("%s   Level %d/%d", title, g.level, #levels) end
+    local lines = {title, string.format("Crystals: %d/%d   Moves: %d", g.collected, g.total, g.moves)}
     for y = 1, g.height do
         local row = {}
         for x = 1, g.width do
@@ -120,10 +133,20 @@ function Game.frame(g)
     return table.concat(lines, "\n")
 end
 
-local current = Game.new()
+local function start_level(number)
+    local game = Game.new(levels[number])
+    game.level = number
+    return game
+end
+
+local current = start_level(1)
 function frame() return Game.frame(current) end
 function handle(key)
     key = key:lower()
-    if key == "r" then current = Game.new() else Game.move(current, key) end
+    if key == "r" then
+        current = start_level(1)
+    elseif Game.move(current, key) and current.won and current.level < #levels then
+        current = start_level(current.level + 1)
+    end
 end
 return Game

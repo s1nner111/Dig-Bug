@@ -94,6 +94,22 @@ for run = 1, 100 do
         if g.won then equal(g.collected, g.total) end
     end
 end
-handle("D"); handle("r")
-equal(frame(), Game.frame(Game.new()))
-print("PASS: game rules, map validation, callbacks, 50000 generated moves (seed 42)")
+local function play(keys)
+    for key in keys:gmatch("[wasd]") do handle(key) end
+end
+
+local initial_frame = frame()
+assert(initial_frame:find("Level 1/2", 1, true))
+handle("D")
+handle("r")
+equal(frame(), initial_frame)
+
+play("dddddd ss w ddddddd sss aaa ddd wwww")
+assert(frame():find("Level 2/2", 1, true))
+assert(frame():find("Crystals: 0/4   Moves: 0", 1, true))
+play("dd ss aa ss ddddddddd wwww d")
+assert(frame():find("Crystals: 4/4", 1, true))
+assert(frame():find("YOU WIN", 1, true))
+handle("r")
+equal(frame(), initial_frame)
+print("PASS: game rules, map validation, both levels, 50000 generated moves (seed 42)")
