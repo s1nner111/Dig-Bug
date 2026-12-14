@@ -124,9 +124,9 @@ function Game.frame(g)
         lines[#lines + 1] = table.concat(row)
     end
     if g.won then
-        lines[#lines + 1] = "YOU WIN! R + Enter to restart."
+        lines[#lines + 1] = "YOU WIN! Press R to restart."
     elseif g.lost then
-        lines[#lines + 1] = "GAME OVER! R + Enter to restart."
+        lines[#lines + 1] = "GAME OVER! Press R to restart."
     else
         lines[#lines + 1] = "@ miner  . soil  # stone  * crystal  B beetle  b stunned  E exit"
     end

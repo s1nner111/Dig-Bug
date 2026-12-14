@@ -3,6 +3,8 @@
 #include <lua.h>
 #include <lauxlib.h>
 #include <lualib.h>
+#include <SDL3/SDL_main.h>
+#include "sdl_frontend.h"
 
 static int report_error(lua_State *lua)
 {
@@ -29,7 +31,8 @@ static int render(lua_State *lua)
 int main(int argc, char **argv)
 {
     lua_State *lua = luaL_newstate();
-    char input[128];
+    bool check = argc == 2 && strcmp(argv[1], "--check") == 0;
+    bool check_sdl = argc == 2 && strcmp(argv[1], "--check-sdl") == 0;
     if (!lua) {
         fputs("Cannot allocate Lua state\n", stderr);
         return 1;
@@ -46,37 +49,28 @@ int main(int argc, char **argv)
         lua_close(lua);
         return 0;
     }
-    if (argc > 2 || (argc == 2 && strcmp(argv[1], "--check") != 0)) {
-        fputs("Usage: digbug [--check | --test file.lua]\n", stderr);
+    if (argc != 1 && !check && !check_sdl) {
+        fputs("Usage: digbug [--check | --check-sdl | --test file.lua]\n", stderr);
         lua_close(lua);
         return 1;
     }
     if (luaL_dofile(lua, "game.lua") != LUA_OK)
         return report_error(lua);
-    if (!render(lua))
-        return report_error(lua);
-    if (argc == 2) {
+    if (check) {
+        if (!render(lua))
+            return report_error(lua);
         lua_close(lua);
         return 0;
     }
-    for (;;) {
-        fputs("W/A/S/D move, E stun, R restart, Q quit (then Enter): ", stdout);
-        fflush(stdout);
-        if (!fgets(input, sizeof(input), stdin))
-            break;
-        if (!strchr(input, '\n')) {
-            int ch;
-            while ((ch = getchar()) != '\n' && ch != EOF) { }
-        }
-        if (input[0] == 'q' || input[0] == 'Q')
-            break;
-        lua_getglobal(lua, "handle");
-        lua_pushlstring(lua, input, 1);
-        if (lua_pcall(lua, 1, 0, 0) != LUA_OK)
-            return report_error(lua);
-        if (!render(lua))
-            return report_error(lua);
-    }
+#if defined(__EMSCRIPTEN__)
+    return run_sdl(lua, "Dig-Bug / Web", true, check_sdl);
+#elif defined(_WIN32)
+    return run_sdl(lua, "Dig-Bug / Windows", false, check_sdl);
+#elif defined(__linux__)
+    return run_sdl(lua, "Dig-Bug / Linux", false, check_sdl);
+#else
+    fputs("Unsupported platform\n", stderr);
     lua_close(lua);
-    return 0;
+    return 1;
+#endif
 }
