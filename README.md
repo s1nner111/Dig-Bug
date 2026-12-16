@@ -54,6 +54,36 @@ Windows и Linux запускают окно SDL3 на соответствую�
 Для проверки доступны
 `digbug --check` (загрузка Lua) и `digbug --check-sdl` (отрисовка одного кадра).
 
+Если на Ubuntu 24.04 нет установленной SDL3, её можно собрать локально из
+[исходников SDL 3.2.28](https://github.com/libsdl-org/SDL/releases/tag/release-3.2.28).
+Установите инструменты и библиотеки для X11:
+
+```sh
+sudo apt install build-essential cmake ninja-build libx11-dev libxext-dev \
+  libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libgl1-mesa-dev
+```
+
+Распакуйте исходники SDL3 рядом с каталогом проекта и выполните из корня Dig-Bug:
+
+```sh
+cmake -S ../SDL3-3.2.28 -B build-sdl -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX="$PWD/build-sdl/install" -DSDL_WAYLAND=OFF -DSDL_TESTS=OFF
+cmake --build build-sdl
+cmake --install build-sdl
+cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$PWD/build-sdl/install"
+cmake --build build-linux
+ctest --test-dir build-linux --output-on-failure
+cd build-linux
+./digbug
+```
+
+Для проверки графического запуска без рабочего стола установите `xvfb` и
+`xauth`. Из каталога `build-linux` выполните
+`xvfb-run -a env SDL_VIDEO_DRIVER=x11 SDL_RENDER_DRIVER=software ./digbug --check-sdl`.
+На Ubuntu 24.04 x86-64 прошли все три теста CTest. В Xvfb также проверены
+открытие окна через пункт `2` в меню и выход по Escape.
+
 Для сборки Web на компьютере должны быть Python 3, Ninja и
 [установленный Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html).
 При настройке нативной сборки один раз передайте
@@ -109,7 +139,8 @@ seed 42. После каждого хода проверяется положе�
 | Категория | Цель | Статус |
 | --- | --- | --- |
 | Windows | x86-64, SDL3 | сборка и тесты пройдены |
-| Unix | Linux x86-64 и x86 (32 бита), SDL3 | предстоит проверить сборку и запуск |
+| Unix | Linux x86-64, SDL3 | сборка, три теста CTest и запуск окна X11 проверены на Ubuntu 24.04 |
+| Unix | Linux x86 (32 бита), SDL3 | предстоит проверить сборку и запуск |
 | Web | WebAssembly wasm32, SDL3 в браузере | запуск из меню, управление, оба уровня и перезапуск проверены в Edge |
 
 Linux x86 добавлен для явной демонстрации различной разрядности процессоров.
