@@ -11,6 +11,25 @@
 
 static int launch_web(void)
 {
+    const char *base = SDL_GetBasePath();
+    char *local_python = NULL;
+    char *local_cmake = NULL;
+    char *local_script = NULL;
+    if (base) {
+#if defined(_WIN32)
+        SDL_asprintf(&local_python, "%stools/python/python.exe", base);
+        SDL_asprintf(&local_cmake, "%stools/cmake/bin/cmake.exe", base);
+#else
+        SDL_asprintf(&local_python, "%stools/python/bin/python3", base);
+        SDL_asprintf(&local_cmake, "%stools/cmake/bin/cmake", base);
+#endif
+        SDL_asprintf(&local_script, "%slaunch_web.py", base);
+    }
+    SDL_PathInfo info;
+    bool portable = local_python && local_cmake && local_script
+        && SDL_GetPathInfo(local_python, &info) && info.type == SDL_PATHTYPE_FILE
+        && SDL_GetPathInfo(local_cmake, &info) && info.type == SDL_PATHTYPE_FILE
+        && SDL_GetPathInfo(local_script, &info) && info.type == SDL_PATHTYPE_FILE;
 #if defined(_WIN32)
     const char *fallback[] = {"py", "-3", DIGBUG_WEB_SCRIPT, DIGBUG_CMAKE,
         "--sdk=" DIGBUG_EMSDK, "--ninja=" DIGBUG_NINJA, NULL};
@@ -20,7 +39,12 @@ static int launch_web(void)
 #endif
     const char *configured[] = {DIGBUG_PYTHON, DIGBUG_WEB_SCRIPT, DIGBUG_CMAKE,
         "--sdk=" DIGBUG_EMSDK, "--ninja=" DIGBUG_NINJA, NULL};
-    SDL_Process *process = SDL_CreateProcess(DIGBUG_PYTHON[0] ? configured : fallback, false);
+    const char *bundled[] = {local_python, local_script, local_cmake, NULL};
+    SDL_Process *process = SDL_CreateProcess(portable ? bundled :
+        (DIGBUG_PYTHON[0] ? configured : fallback), false);
+    SDL_free(local_python);
+    SDL_free(local_cmake);
+    SDL_free(local_script);
     if (!process) {
         fprintf(stderr, "Cannot start the Web launcher: %s\n", SDL_GetError());
         return 1;
@@ -109,7 +133,20 @@ int main(int argc, char **argv)
         lua_close(lua);
         return 1;
     }
-    if (luaL_dofile(lua, "game.lua") != LUA_OK)
+    const char *game_path = "game.lua";
+#if !defined(__EMSCRIPTEN__)
+    char *local_game = NULL;
+    const char *base = SDL_GetBasePath();
+    SDL_PathInfo info;
+    if (base && SDL_asprintf(&local_game, "%sgame.lua", base) >= 0
+        && SDL_GetPathInfo(local_game, &info) && info.type == SDL_PATHTYPE_FILE)
+        game_path = local_game;
+#endif
+    int load_result = luaL_dofile(lua, game_path);
+#if !defined(__EMSCRIPTEN__)
+    SDL_free(local_game);
+#endif
+    if (load_result != LUA_OK)
         return report_error(lua);
     if (check) {
         if (!render(lua))
